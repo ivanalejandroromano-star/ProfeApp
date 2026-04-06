@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Teacher profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string", "format": "uri" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "A class or subject taught by the teacher",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "color": { "type": "string" },
+        "schedule": { "type": "string" },
+        "shift": { "type": "string", "enum": ["Mañana", "Tarde", "Noche"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "color"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "A student enrolled in a course",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "group": { "type": "string" },
+        "email": { "type": "string", "format": "email" }
+      },
+      "required": ["name"]
+    },
+    "Evaluation": {
+      "title": "Evaluation",
+      "description": "An assessment task (Project, Exam, etc.)",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "icon": { "type": "string" },
+        "type": { "type": "string", "enum": ["Proyecto", "Examen", "Trabajo Práctico", "Otro"] },
+        "description": { "type": "string" },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string" },
+              "icon": { "type": "string" }
+            }
+          }
+        },
+        "criteria": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "groups": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["title", "type"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Attendance record for a specific day",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "isHoliday": { "type": "boolean" },
+        "records": {
+          "type": "object",
+          "description": "Map of studentId to status (P, A, AJ, T)"
+        }
+      },
+      "required": ["date"]
+    },
+    "Grade": {
+      "title": "Grade",
+      "description": "Student performance in an evaluation",
+      "type": "object",
+      "properties": {
+        "currentStep": { "type": "integer" },
+        "completedSteps": { "type": "array", "items": { "type": "integer" } },
+        "scores": {
+          "type": "object",
+          "description": "Map of criteria index to score (0-10)"
+        },
+        "groupName": { "type": "string" },
+        "comment": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Observation": {
+      "title": "Observation",
+      "description": "Teacher note about a student",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "category": { "type": "string", "enum": ["Conducta", "Académico", "Otro"] }
+      },
+      "required": ["text", "date"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "Teacher profile" },
+    "/users/{userId}/courses/{courseId}": { "schema": "Course", "description": "List of courses" },
+    "/users/{userId}/courses/{courseId}/students/{studentId}": { "schema": "Student", "description": "Students in a course" },
+    "/users/{userId}/courses/{courseId}/evaluations/{evaluationId}": { "schema": "Evaluation", "description": "Evaluations for a course" },
+    "/users/{userId}/courses/{courseId}/attendance/{date}": { "schema": "Attendance", "description": "Attendance logs" },
+    "/users/{userId}/courses/{courseId}/students/{studentId}/grades/{evaluationId}": { "schema": "Grade", "description": "Grades per student/evaluation" },
+    "/users/{userId}/courses/{courseId}/students/{studentId}/observations/{obsId}": { "schema": "Observation", "description": "Student notes" }
+  }
+}

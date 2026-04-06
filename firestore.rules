@@ -1,0 +1,186 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields: uid, email, displayName, photoURL
+    //
+    // Collection: users/{userId}/schools
+    // Document ID: {schoolId}
+    // Fields: name, color, logo, createdAt
+    //
+    // Collection: users/{userId}/schools/{schoolId}/courses
+    // Document ID: {courseId}
+    // Fields: name, color, schedule, shift, createdAt
+    //
+    // Collection: users/{userId}/schools/{schoolId}/courses/{courseId}/students
+    // Document ID: {studentId}
+    // Fields: name, group, email
+    //
+    // Collection: users/{userId}/schools/{schoolId}/courses/{courseId}/evaluations
+    // Document ID: {evaluationId}
+    // Fields: title, icon, type, description, steps, criteria
+    //
+    // Collection: users/{userId}/schools/{schoolId}/courses/{courseId}/attendance
+    // Document ID: {date}
+    // Fields: date, isHoliday, records (map)
+    //
+    // Collection: users/{userId}/schools/{schoolId}/courses/{courseId}/students/{studentId}/grades
+    // Document ID: {evaluationId}
+    // Fields: currentStep, completedSteps, scores (map), comment, updatedAt
+    //
+    // Collection: users/{userId}/schools/{schoolId}/courses/{courseId}/students/{studentId}/observations
+    // Document ID: {obsId}
+    // Fields: text, date, category
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "ivanalejandroromano@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'role']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             (!('role' in data) || data.role in ['admin', 'user']);
+    }
+
+    function isValidSchool(data) {
+      return hasOnlyAllowedFields(['name', 'color', 'logo', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.color is string && data.color.matches("^#[0-9a-fA-F]{6}$") &&
+             (!('logo' in data) || isValidUrl(data.logo));
+    }
+
+    function isValidCourse(data) {
+      return hasOnlyAllowedFields(['name', 'color', 'schedule', 'shift', 'dayOfWeek', 'isDividedByGroups', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.color is string && data.color.matches("^#[0-9a-fA-F]{6}$");
+    }
+
+    function isValidStudent(data) {
+      return hasOnlyAllowedFields(['name', 'group', 'email', 'isFavorite']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100;
+    }
+
+    function isValidEvaluation(data) {
+      return hasOnlyAllowedFields(['title', 'icon', 'type', 'description', 'steps', 'criteria', 'date', 'dueDate', 'topics', 'isAutoAverage', 'groups']) &&
+             data.title is string && data.title.size() > 0 &&
+             data.type in ['Proyecto', 'Examen', 'Trabajo Práctico', 'Oral', 'Entrega de Documentación', 'Otro'];
+    }
+
+    function isValidAttendance(data) {
+      return hasOnlyAllowedFields(['date', 'isHoliday', 'records']) &&
+             data.date is string && data.records is map;
+    }
+
+    function isValidGrade(data) {
+      return hasOnlyAllowedFields(['currentStep', 'completedSteps', 'scores', 'score', 'comment', 'updatedAt', 'studentId', 'evaluationId', 'documentationDate', 'groupName']) &&
+             (data.scores is map || !('scores' in data));
+    }
+
+    function isValidObservation(data) {
+      return hasOnlyAllowedFields(['text', 'date', 'category']) &&
+             data.text is string && data.text.size() > 0 && data.text.size() < 2000;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+
+      match /schools/{schoolId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSchool(request.resource.data);
+        allow update: if isOwner(userId) && isValidSchool(request.resource.data);
+        allow delete: if isOwner(userId);
+
+        match /courses/{courseId} {
+          allow read: if isOwner(userId);
+          allow create: if isOwner(userId) && isValidCourse(request.resource.data);
+          allow update: if isOwner(userId) && isValidCourse(request.resource.data);
+          allow delete: if isOwner(userId);
+
+          match /students/{studentId} {
+            allow read: if isOwner(userId);
+            allow create: if isOwner(userId) && isValidStudent(request.resource.data);
+            allow update: if isOwner(userId) && isValidStudent(request.resource.data);
+            allow delete: if isOwner(userId);
+
+            match /grades/{evaluationId} {
+              allow read: if isOwner(userId);
+              allow create: if isOwner(userId) && isValidGrade(request.resource.data);
+              allow update: if isOwner(userId) && isValidGrade(request.resource.data);
+              allow delete: if isOwner(userId);
+            }
+
+            match /observations/{obsId} {
+              allow read: if isOwner(userId);
+              allow create: if isOwner(userId) && isValidObservation(request.resource.data);
+              allow update: if isOwner(userId) && isValidObservation(request.resource.data);
+              allow delete: if isOwner(userId);
+            }
+          }
+
+          match /evaluations/{evaluationId} {
+            allow read: if isOwner(userId);
+            allow create: if isOwner(userId) && isValidEvaluation(request.resource.data);
+            allow update: if isOwner(userId) && isValidEvaluation(request.resource.data);
+            allow delete: if isOwner(userId);
+          }
+
+          match /attendance/{date} {
+            allow read: if isOwner(userId);
+            allow create: if isOwner(userId) && isValidAttendance(request.resource.data);
+            allow update: if isOwner(userId) && isValidAttendance(request.resource.data);
+            allow delete: if isOwner(userId);
+          }
+        }
+      }
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+  }
+}
